@@ -52,8 +52,7 @@ python tabular_benchmark.py --datasets cpu_act elevators house_16H pol wine_qual
 
 ## Differences from the Paper
 
-- **Models:** Uses `scikit-learn`'s `MLPRegressor` and `HistGradientBoostingRegressor` instead of PyTorch MLP/ResNet/FT-Transformer and XGBoost.
-- **Scale:** Far fewer datasets (5 OpenML + 1 Kaggle vs. 45), smaller random-search budget (`n_iter=20` vs. hundreds), fewer seeds (`3`), and `--max_rows 6000` (vs. up to 10,000+ in the paper).
+- **Setup differences:** Uses `scikit-learn`'s `MLPRegressor` (with `QuantileTransformer`) and `HistGradientBoostingRegressor` instead of PyTorch MLP/ResNet/FT-Transformer and XGBoost; evaluates 5 OpenML datasets (+1 Kaggle car dataset) instead of 45, with a smaller random-search budget (`n_iter=20` vs. hundreds), 3 seeds, and `--max_rows 6000`.
 - **Feature types:** `cars.csv` includes one-hot encoded categorical columns (`model`, `transmission`, `fuelType`), whereas the OpenML subset uses numeric columns only.
 
 ## Results
@@ -83,6 +82,35 @@ python tabular_benchmark.py --datasets cpu_act elevators house_16H pol wine_qual
 
 ![OpenML Learning Curves](curves_all.png)
 
+**Per-dataset results (`results_all.csv`, mean test $R^2$ across 3 seeds):**
+
+| dataset | exp | `gbt` | `rf` | `mlp` |
+| --- | --- | ---: | ---: | ---: |
+| `cpu_act` | `base` | **0.985** | 0.980 | 0.965 |
+| | `drop_half` | **0.982** | 0.978 | 0.975 |
+| | `add_noise` | **0.984** | 0.979 | 0.953 |
+| | `rotate` | 0.938 | 0.927 | **0.967** |
+| `elevators` | `base` | 0.873 | 0.788 | **0.910** |
+| | `drop_half` | 0.855 | 0.793 | **0.878** |
+| | `add_noise` | 0.861 | 0.760 | **0.887** |
+| | `rotate` | 0.824 | 0.709 | **0.901** |
+| `house_16H` | `base` | 0.554 | **0.559** | 0.498 |
+| | `drop_half` | **0.519** | 0.511 | 0.480 |
+| | `add_noise` | **0.551** | 0.539 | 0.405 |
+| | `rotate` | 0.435 | 0.420 | **0.477** |
+| `pol` | `base` | **0.979** | 0.975 | 0.910 |
+| | `drop_half` | **0.978** | 0.975 | 0.914 |
+| | `add_noise` | **0.974** | 0.964 | 0.848 |
+| | `rotate` | 0.945 | 0.924 | **0.988** |
+| `wine_quality` | `base` | 0.457 | **0.497** | 0.397 |
+| | `drop_half` | 0.385 | **0.455** | 0.351 |
+| | `add_noise` | 0.413 | **0.449** | 0.354 |
+| | `rotate` | 0.446 | **0.483** | 0.407 |
+
+**Win counts (baseline):** Gradient boosting beats the MLP on **4 of 5** OpenML datasets at baseline (`cpu_act`, `house_16H`, `pol`, `wine_quality`; MLP wins only on `elevators`). Including `cars.csv`, gradient boosting beats the MLP on **5 of 6** datasets at baseline.
+
+**`pol` preprocessing check:** Rerunning the base MLP on `pol` (`--n_iter 20 --seeds 3 --max_rows 6000`) with `StandardScaler` instead of `QuantileTransformer` raised test $R^2$ from `0.910 ± 0.009` to **`0.992 ± 0.004`** (`0.988`, `0.995`, `0.993`), outperforming both `gbt` (`0.979`) and `rf` (`0.975`).
+
 **Used Cars (`results_cars.csv`: `csv:data/cars.csv:price`, `--log_target`, mean ± std across 3 seeds):**
 
 | experiment | `gbt` | `mlp` | `rf` |
@@ -97,17 +125,15 @@ python tabular_benchmark.py --datasets cpu_act elevators house_16H pol wine_qual
 ## What Matched the Paper and What Didn't
 
 - **Matched:**
-  - **Trees beat MLPs on `base`:** `gbt` (`0.770`) and `rf` (`0.760`) both outperform `mlp` (`0.736`) on average across the 5 OpenML datasets, and also beat `mlp` on `cars.csv` (`0.954` vs. `0.947`).
+  - **Trees beat MLPs on `base`:** Gradient boosting beats the MLP on **4 of 5** OpenML datasets at baseline (`0.770 ± 0.007` vs. `0.736 ± 0.011`), and trees also lead on `cars.csv` (`0.954` vs. `0.947`).
   - **`add_noise` hurts MLP much more than trees:** Appending 50% noise features drops `mlp` by `-0.046` on OpenML (`0.736 -> 0.690`; e.g., `pol` drops `0.910 -> 0.848` and `house_16H` drops `0.498 -> 0.405`), while `gbt` drops only `-0.013` (`0.770 -> 0.757`). On `cars.csv`, `mlp` drops `-0.014` (`0.947 -> 0.933`) vs. `-0.007` for `gbt`.
-  - **`rotate` hurts trees much more than MLP:** Rotating the standardized feature space causes `gbt` to drop `-0.052` (`0.770 -> 0.718`) and `rf` to drop `-0.067` (`0.760 -> 0.693`) on OpenML, while `mlp` actually improves slightly (`0.736 -> 0.748`) and overtakes both tree models—most dramatically on `pol` (`0.910 -> 0.988`) and `cars.csv` (`0.952` vs. `0.950` `gbt` and `0.945` `rf`).
+  - **`rotate` hurts trees much more than MLP:** Rotating the standardized feature space causes `gbt` to drop `-0.052` (`0.770 -> 0.718`) and `rf` to drop `-0.067` (`0.760 -> 0.693`) on OpenML, while `mlp` is roughly unaffected, except on `pol` (`0.910 -> 0.988`, where `QuantileTransformer` hurt unrotated `pol`). On `cars.csv`, `mlp` closes the gap (`0.952 ± 0.002` vs. `0.950 ± 0.001` `gbt` and `0.945 ± 0.005` `rf`).
 - **What differed / nuances:**
-  - **`drop_half` did not consistently boost `mlp`:** Keeping only the top 50% RF-important features slightly improved `mlp` on `cpu_act` (`0.965 -> 0.975`) and `pol` (`0.910 -> 0.914`), but lowered `mlp` on `elevators`, `house_16H`, `wine_quality`, and `cars.csv`, reducing the OpenML mean from `0.736` to `0.720` (though the `gbt`–`mlp` gap narrowed from `0.034` to `0.024`). Many remaining features in the bottom 50% still carried useful signal.
+  - **`drop_half` narrowed the gap because the trees got worse:** Keeping only the top 50% RF-important features slightly improved `mlp` on `cpu_act` (`0.965 -> 0.975`) and `pol` (`0.910 -> 0.914`), but lowered `mlp` overall (`0.736 -> 0.720`, `-0.016`); the `gbt`–`mlp` gap narrowed (`0.034 -> 0.024`) only because the trees got worse (`gbt` dropped `0.770 -> 0.744`, `-0.026`).
   - **`elevators` favored `mlp` in `base`:** `mlp` beat `gbt` and `rf` on `elevators` even without rotation (`0.910` vs. `0.873` and `0.788`), likely due to smooth continuous control variables.
   - **`wine_quality` showed little rotation penalty:** On `wine_quality`, `rf` (`0.497 -> 0.483`) and `gbt` (`0.457 -> 0.446`) barely degraded under rotation and still outperformed `mlp` (`0.407`).
 
 ## Limitations
 
-- Small random-search budget (`n_iter=20`) and limited hyperparameter grids.
-- `scikit-learn`'s `MLPRegressor` lacks modern tabular deep learning inductive biases (e.g., ResNet skip connections, periodic/piecewise-linear embeddings, FT-Transformer attention, AdamW/cosine scheduling).
-- Only 5 OpenML datasets + 1 Kaggle dataset, subsampled to `max_rows=6000` over 3 random seeds.
-- Single 60/20/20 train/validation/test split per seed rather than k-fold cross-validation.
+- Small benchmark scope and budget: **5 OpenML datasets (+1 car dataset), 3 seeds, `sklearn` `MLPRegressor`**, `n_iter=20`, and `max_rows=6000` (with single 60/20/20 splits rather than k-fold CV).
+- `scikit-learn`'s `MLPRegressor` lacks modern tabular deep learning inductive biases (e.g., ResNet skip connections, periodic/piecewise-linear embeddings, FT-Transformer attention, AdamW/cosine scheduling), and `QuantileTransformer` strongly distorted `pol` (`0.910` vs. `0.992` with `StandardScaler`).
