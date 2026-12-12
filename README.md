@@ -72,25 +72,25 @@ python tabular_benchmark.py --datasets cpu_act elevators house_16H pol wine_qual
 
 ### Full 4-Experiment Runs (`n_iter=20`, `seeds=3`, `max_rows=6000`)
 
-**OpenML (`results_all.csv`: `cpu_act`, `elevators`, `house_16H`, `pol`, `wine_quality`):**
+**OpenML (`results_all.csv`: `cpu_act`, `elevators`, `house_16H`, `pol`, `wine_quality`, mean ± std across 3 seeds):**
 
 | experiment | `gbt` | `mlp` | `rf` |
 | --- | ---: | ---: | ---: |
-| `base` | **0.770** | 0.736 | 0.760 |
-| `drop_half` | **0.744** | 0.720 | 0.743 |
-| `add_noise` | **0.757** | 0.690 | 0.738 |
-| `rotate` | 0.718 | **0.748** | 0.693 |
+| `base` | **0.770 ± 0.007** | 0.736 ± 0.011 | 0.760 ± 0.003 |
+| `drop_half` | **0.744 ± 0.003** | 0.720 ± 0.023 | 0.743 ± 0.005 |
+| `add_noise` | **0.757 ± 0.008** | 0.690 ± 0.018 | 0.738 ± 0.001 |
+| `rotate` | 0.718 ± 0.004 | **0.748 ± 0.015** | 0.693 ± 0.006 |
 
 ![OpenML Learning Curves](curves_all.png)
 
-**Used Cars (`results_cars.csv`: `csv:data/cars.csv:price`, `--log_target`):**
+**Used Cars (`results_cars.csv`: `csv:data/cars.csv:price`, `--log_target`, mean ± std across 3 seeds):**
 
 | experiment | `gbt` | `mlp` | `rf` |
 | --- | ---: | ---: | ---: |
-| `base` | **0.954** | 0.947 | **0.954** |
-| `drop_half` | **0.953** | 0.940 | 0.952 |
-| `add_noise` | **0.947** | 0.933 | 0.935 |
-| `rotate` | 0.950 | **0.952** | 0.945 |
+| `base` | **0.954 ± 0.006** | 0.947 ± 0.005 | **0.954 ± 0.004** |
+| `drop_half` | **0.953 ± 0.005** | 0.940 ± 0.008 | 0.952 ± 0.004 |
+| `add_noise` | **0.947 ± 0.004** | 0.933 ± 0.004 | 0.935 ± 0.004 |
+| `rotate` | 0.950 ± 0.001 | **0.952 ± 0.002** | 0.945 ± 0.005 |
 
 ![Cars Learning Curves](curves_cars.png)
 
