@@ -56,6 +56,7 @@ SPACES = {
         "alpha": [1e-5, 1e-4, 1e-3, 1e-2],
         "learning_rate_init": [1e-3, 3e-3, 1e-2],
         "batch_size": [128, 256],
+        "prep": ["quantile", "standard"],
     },
 }
 MODELS = list(SPACES)
@@ -114,10 +115,14 @@ def make_model(name, params, n_train):
     elif name == "gbt":
         core = HistGradientBoostingRegressor(random_state=0, **params)
     else:
-        core = make_pipeline(
-            QuantileTransformer(output_distribution="normal", n_quantiles=min(1000, n_train)),
-            MLPRegressor(early_stopping=True, max_iter=200, random_state=0, **params),
+        p = dict(params)
+        prep = p.pop("prep")
+        scaler = (
+            QuantileTransformer(output_distribution="normal", n_quantiles=min(1000, n_train))
+            if prep == "quantile"
+            else StandardScaler()
         )
+        core = make_pipeline(scaler, MLPRegressor(early_stopping=True, max_iter=200, random_state=0, **p))
     return TransformedTargetRegressor(regressor=core, transformer=StandardScaler())
 
 
